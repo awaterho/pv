@@ -20,19 +20,34 @@
 import { vec3 } from 'gl-matrix';
 import mol from './mol';
 import sp from './superpose';
+import { dssp, type DSSPResidue } from './dssp';
+
+interface SSResidue {
+  name(): string;
+  atom(name: string): { pos(): vec3 } | null;
+  setSS(ss: string): void;
+}
 
 interface SSTrace {
   length(): number;
   posAt(out: vec3, index: number): vec3;
-  residueAt(index: number): { setSS(ss: string): void };
+  residueAt(index: number): SSResidue;
 }
 
 interface SSChain {
+  residues(): SSResidue[];
   eachBackboneTrace(callback: (trace: SSTrace) => void): void;
 }
 
 interface SSStructure {
   chains(): SSChain[];
+}
+
+export interface AssignHelixSheetOptions {
+  // 'dssp' (default): from backbone H-bonds, falling back to 'ca' for traces
+  //   without full backbones (e.g. CA-only models).
+  // 'ca': the fast, approximate CA-geometry method only.
+  method?: 'dssp' | 'ca';
 }
 
 const zhangSkolnickSS = (function() {
@@ -82,17 +97,65 @@ function traceAssignHelixSheet(trace: SSTrace): void {
 }
 
 
-// assigns secondary structure information based on a simple and very fast
-// algorithm published by Zhang and Skolnick in their TM-align paper.
-// Reference:
+// Approximate assignment from CA positions only, by the simple and very fast
+// algorithm published by Zhang and Skolnick in their TM-align paper:
 //
 // TM-align: a protein structure alignment algorithm based on the Tm-sutils
 // (2005) NAR, 33(7) 2302-2309
-function assignHelixSheet(structure: SSStructure): void {
+function assignHelixSheetCA(structure: SSStructure): void {
   const chains = structure.chains();
   for (let ci = 0; ci < chains.length; ++ci) {
-    const chain = chains[ci]!;
-    chain.eachBackboneTrace(traceAssignHelixSheet);
+    chains[ci]!.eachBackboneTrace(traceAssignHelixSheet);
+  }
+}
+
+// Traces where fewer residues than this have N, CA, C and O use the CA method
+const MIN_FULL_BACKBONE_FRACTION = 0.5;
+
+// Assigns helices and strands. By default this is DSSP (see dssp.ts, a port
+// of OpenStructure's implementation), computed over the whole structure so
+// that sheets between chains are found too.
+function assignHelixSheet(structure: SSStructure, options?: AssignHelixSheetOptions): void {
+  if (options?.method === 'ca') {
+    assignHelixSheetCA(structure);
+    return;
+  }
+  const input: DSSPResidue[] = [];
+  const inputResidues: SSResidue[] = [];
+  const chains = structure.chains();
+  for (const chain of chains) {
+    for (const residue of chain.residues()) {
+      const n = residue.atom('N'), ca = residue.atom('CA');
+      const c = residue.atom('C'), o = residue.atom('O');
+      if (n && ca && c && o) {
+        input.push({ n: n.pos(), ca: ca.pos(), c: c.pos(), o: o.pos(),
+                     isProline: residue.name() === 'PRO', chain });
+        inputResidues.push(residue);
+      }
+    }
+  }
+  const ss = dssp(input);
+  const assigned = new Map<SSResidue, string>();
+  for (let i = 0; i < inputResidues.length; ++i) {
+    assigned.set(inputResidues[i]!, ss[i]!);
+  }
+  for (const chain of chains) {
+    chain.eachBackboneTrace((trace) => {
+      let full = 0;
+      for (let i = 0; i < trace.length(); ++i) {
+        if (assigned.has(trace.residueAt(i))) {
+          full++;
+        }
+      }
+      if (full < trace.length() * MIN_FULL_BACKBONE_FRACTION) {
+        traceAssignHelixSheet(trace);
+        return;
+      }
+      for (let i = 0; i < trace.length(); ++i) {
+        const residue = trace.residueAt(i);
+        residue.setSS(assigned.get(residue) ?? 'C');
+      }
+    });
   }
 }
 

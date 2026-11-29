@@ -1208,13 +1208,16 @@ class CIFReader {
 
   // helices from struct_conf, strands from struct_sheet_range as the PDB
   // lays them out -- or from struct_conf too, as STRN rows, the way
-  // AlphaFold DB files list their DSSP strands
+  // AlphaFold DB files list their DSSP strands.
+  // Polyproline II stretches (HELX_LH_PP_P, HELX_RH_PP_P; DSSP 4 'P') are
+  // listed as helices too, but they are extended, not helical: like DSSP's
+  // own 3-state reduction, treat them as coil.
   private _assignSecondaryStructure(structure: Mol): void {
     const confRows = this._doc.loopRows('struct_conf');
     for (let i = 0; i < confRows.length; ++i) {
       const row = confRows[i]!;
       const confType = (row.get('conf_type_id') || '').toUpperCase();
-      if (confType.indexOf('HELX') === 0) {
+      if (confType.indexOf('HELX') === 0 && confType.indexOf('_PP_') < 0) {
         this._applySSRange(structure, row, 'H');
       } else if (confType.indexOf('STRN') === 0) {
         this._applySSRange(structure, row, 'E');

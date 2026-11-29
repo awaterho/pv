@@ -120,4 +120,8 @@ Only the anchor atoms drive the rotation; the whole of `model` moves with it, li
 
 ## Secondary structure
 
-`pv.mol.assignHelixSheet(structure)` assigns helices and strands from the CA positions, for models that come without them.
+`pv.mol.assignHelixSheet(structure, options)` assigns helices and strands, for models that come without them, or to replace what a file says with a consistent assignment.
+
+By default it uses DSSP (Kabsch & Sander), from the backbone hydrogen bonds: a port of OpenStructure's `AssignSecStruct`, so it should give the same result as OpenStructure. It runs over the whole structure, so sheets between chains are found, and needs N, CA, C and O; traces that mostly lack them (CA-only models) fall back to the CA method. `{ method: 'ca' }` selects the CA method only: Zhang & Skolnick's fast, approximate assignment from CA distances (TM-align).
+
+3-10 and pi helices are shown as helices, isolated bridges as strands.

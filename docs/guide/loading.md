@@ -112,7 +112,7 @@ Read them with `residue.prop('authSeqId')` or `chain.prop('entityDescription')`.
 
 The reader also takes:
 
-- **Secondary structure** from `struct_conf` (helices, and strands as written by the AlphaFold DB) and `struct_sheet_range`. For models without it, `pv.mol.assignHelixSheet(structure)` assigns it from the CA trace.
+- **Secondary structure** from `struct_conf` (helices, and strands as written by the AlphaFold DB) and `struct_sheet_range`. Polyproline II stretches (`HELX_LH_PP_P`) are read as coil. For models without secondary structure, `pv.mol.assignHelixSheet(structure)` assigns it with DSSP.
 - **Biological assemblies** from `pdbx_struct_assembly_gen` and `pdbx_struct_oper_list`. See [Biological assemblies](./assemblies).
 - **Bonds and bond orders** from `chem_comp_bond`, when the file has it. Otherwise bonds within a residue are found from atom distances.
 - **Links between residues** from `struct_conn`: disulfides, glycosidic bonds, and covalently attached ligands. Metal coordination and hydrogen bonds are not bonds and are left out.
