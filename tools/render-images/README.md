@@ -1,19 +1,33 @@
 # render-images
 
 Renders still images of mmCIF / ModelCIF models with pv, e.g. for bulk
-depositions. For each model and colour scheme it writes one image and one
-thumbnail:
+depositions. For each model and colour scheme it writes a 512 px image and a
+128 px thumbnail (the image scaled down), as PNGs with a transparent
+background:
 
 ```
 <id>_entity.png   <id>_entity_128.png
-<id>_plddt.png    <id>_plddt_128.png     (only for models with local pLDDT)
+<id>_plddt.png    <id>_plddt_128.png     (only for models with pLDDT)
 ```
 
-Each model is turned to its principal axes (longest horizontal) and fitted to
-the frame. pLDDT is read from the ModelCIF QA categories (`ma_qa_metric_local`)
-and coloured in the usual four bands. A thumbnail is the image scaled down;
-for very small thumbnails (64 px and below), `--thumb-style tube` draws a bold
-tube instead, which stays legible where the cartoon's thin loops get lost.
+What it does with each model:
+
+- Shows biological assembly 1, or the deposited coordinates when the file
+  has no assembly (as models usually don't).
+- Turns it to its principal axes (longest across) and fits what's drawn
+  tightly into the frame.
+- Takes helices and strands from the file, or computes them with pv's DSSP
+  when the file has none.
+- Colours entities with pv's palette (Okabe–Ito), and pLDDT in the usual four
+  bands. pLDDT comes from the ModelCIF QA categories (`ma_qa_metric_local`),
+  or from the B-factor column (as AlphaFold 3 writes it) when the file
+  declares no experimental method and the values look like pLDDT.
+  Experimental structures get no pLDDT image.
+- Draws pv's outline, thinner for large models so that long disordered loops
+  stay light.
+
+The log line of each model says which of these applied. `--thumb-style tube`
+draws bold tube thumbnails instead, for very small sizes (64 px and below).
 
 ## Setup
 

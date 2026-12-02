@@ -7,7 +7,7 @@
 //   -o, --out DIR        output directory (default: images)
 //   --list FILE          read input paths from FILE, one per line
 //   --colors LIST        comma separated: plddt,entity (default: both)
-//   --size N             image size in pixels, square (default: 400)
+//   --size N             image size in pixels, square (default: 512)
 //   --thumb N            thumbnail size, 0 for none (default: 128)
 //   --background COLOR   (default: transparent)
 //   --jobs N             models rendered in parallel (default: 1, or
@@ -16,13 +16,17 @@
 //                        under a Slurm job array it defaults to the array task
 //   --skip-existing      leave models alone whose images are all there
 //   --gpu                render on the GPU instead of SwiftShader (CPU)
-//   --plddt-from-bfactor without local pLDDT in the QA categories, take it
-//                        from the B-factor column (AlphaFold-style files)
+//   --plddt-from-bfactor take pLDDT from the B-factor column whenever the QA
+//                        categories have none, experimental structures too
+//   --dssp WHEN          secondary structure from DSSP (pv.mol.assignHelixSheet):
+//                        auto (default) when the file has no helices or
+//                        strands, as models often don't; always; never
 //   --palette LIST       entity colors, comma separated (#rrggbb or names);
 //                        default: pv's pv.color.CHAIN_PALETTE
-//   --outline WIDTH      pv's outline, its viewer option outlineWidth
-//                        (default: 1.3; the viewer's own default is 1.5),
-//                        0 for none
+//   --outline WIDTH      pv's outline, its viewer option outlineWidth, for
+//                        small models (default: 1.3; the viewer's is 1.5),
+//                        0 for none. Thinner for large models: at most a
+//                        fifth of the coil's width on screen
 //   --thumb-style STYLE  cartoon: the image scaled down (default); tube: a
 //                        bold tube instead, legible down to 64 px
 //   --assembly ID        the biological assembly to show (default: 1), or
@@ -34,8 +38,10 @@
 // (longest horizontal, shortest along the view) and fitted to the frame.
 //
 // pLDDT comes from the local pLDDT metric of the ModelCIF QA categories
-// (ma_qa_metric / ma_qa_metric_local); models without it get no plddt
-// images, unless --plddt-from-bfactor. Colored in the usual four bands:
+// (ma_qa_metric / ma_qa_metric_local). Without it, from the B-factor column
+// as AlphaFold writes it there, when the file declares no experimental
+// method (_exptl.method) and the values look like pLDDT (0-100, not all
+// the same); otherwise there's no plddt image. Colored in the usual bands:
 // >90 dark blue, 70-90 light blue, 50-70 yellow, <50 orange.
 //
 // Needs pv.iife.js (next to this script in the standalone folder made by
@@ -56,9 +62,10 @@ const PV = [resolve(HERE, 'pv.iife.js'), resolve(HERE, '../../dist/pv.iife.js')]
 function parseArgs(argv) {
   const env = process.env;
   const opts = {
-    out: 'images', colors: ['plddt', 'entity'], size: 400, thumb: 128, background: 'transparent',
+    out: 'images', colors: ['plddt', 'entity'], size: 512, thumb: 128, background: 'transparent',
     jobs: env.SLURM_CPUS_PER_TASK ? parseInt(env.SLURM_CPUS_PER_TASK, 10) : 1,
     shard: null, skipExisting: false, gpu: false, plddtFromBfactor: false, assembly: '1', thumbStyle: 'cartoon', outline: 1.3, palette: null,
+    dssp: 'auto',
     inputs: [],
   };
   if (env.SLURM_ARRAY_TASK_ID !== undefined && env.SLURM_ARRAY_TASK_COUNT !== undefined) {
@@ -89,7 +96,10 @@ function parseArgs(argv) {
     else if (a === '--plddt-from-bfactor') opts.plddtFromBfactor = true;
     else if (a === '--assembly') opts.assembly = value();
     else if (a === '--outline') opts.outline = parseFloat(value());
-    else if (a === '--palette') opts.palette = value().split(',').map((c) => c.trim()).filter(Boolean);
+    else if (a === '--dssp') {
+      opts.dssp = value();
+      if (!['auto', 'always', 'never'].includes(opts.dssp)) fail('--dssp is auto, always or never');
+    } else if (a === '--palette') opts.palette = value().split(',').map((c) => c.trim()).filter(Boolean);
     else if (a === '--thumb-style') {
       opts.thumbStyle = value();
       if (opts.thumbStyle !== 'cartoon' && opts.thumbStyle !== 'tube') fail('--thumb-style is cartoon or tube');
@@ -258,6 +268,22 @@ function setupPage({ size, background }) {
 
   // per residue pLDDT as the residue prop 'plddt': from the QA values, else
   // the B-factor of the residue's central atom
+  // whether the B-factors (of each residue's central atom) could be pLDDT:
+  // all between 0 and 100, and not all the same (a file without B-factors
+  // often has 0 or 1 throughout)
+  function bfactorsLookLikePlddt(structure) {
+    let min = Infinity;
+    let max = -Infinity;
+    structure.eachResidue((r) => {
+      const a = r.centralAtom() || r.atoms()[0];
+      const v = a ? a.tempFactor() : null;
+      if (v === null || v === undefined || isNaN(v)) return;
+      min = Math.min(min, v);
+      max = Math.max(max, v);
+    });
+    return min >= 0 && max <= 100 && max - min > 0.01;
+  }
+
   function assignPlddt(structure, qa) {
     let n = 0;
     let max = 0;
@@ -295,21 +321,32 @@ function setupPage({ size, background }) {
     out[index] = c[0]; out[index + 1] = c[1]; out[index + 2] = c[2]; out[index + 3] = 1;
   }, null, null);
 
-  // eigenvectors of the coordinates' covariance, largest variance first
-  // the atom positions shown: those of the assembly's copies (each
-  // operator applied to the chains it covers), else the deposited ones
+  // the positions of the atoms drawn, for orientation and framing: those of
+  // the assembly's copies (each operator applied to the chains it covers),
+  // else the deposited ones. What the cartoon doesn't show doesn't count:
+  // waters, spread around a crystal structure, and the side chains of amino
+  // acids, which reach ~5 A beyond the backbone -- either would leave the
+  // model small in the frame.
+  const BACKBONE = new Set(['N', 'CA', 'C', 'O']);
   function positions(structure, assemblyId) {
     const pts = [];
+    const drawn = (a) => {
+      const r = a.residue();
+      if (r.isWater()) return false;
+      return !r.isAminoacid() || BACKBONE.has(a.name());
+    };
     const assembly = assemblyId === 'asym' ? null : structure.assembly(assemblyId);
     if (!assembly) {
-      structure.eachAtom((a) => { pts.push(a.pos()); });
+      structure.eachAtom((a) => { if (drawn(a)) pts.push(a.pos()); });
       return pts;
     }
     for (const generator of assembly.generators()) {
       const chains = new Set(generator.chains());
       const atoms = [];
       for (const chain of structure.chains()) {
-        if (chains.has(chain.name())) chain.eachAtom((a) => { atoms.push(a.pos()); });
+        if (chains.has(chain.name())) {
+          chain.eachAtom((a) => { if (drawn(a)) atoms.push(a.pos()); });
+        }
       }
       for (const m of generator.matrices()) {
         for (const p of atoms) {
@@ -371,8 +408,9 @@ function setupPage({ size, background }) {
     return [e1, e2, e3];
   }
 
-  // looks along -e3 and fits the atoms (padded by pad A for the cartoon's
-  // width) tightly into the square frame, perspective included: pv's camera
+  // looks along -e3 and fits the atoms (padded sideways by pad A, for the
+  // cartoon around the backbone) tightly into the square frame, perspective
+  // included: pv's camera
   // sits at zoom from the center, so an atom at (x, y, z) in camera axes
   // stays inside when zoom >= max(|x|, |y|) / tan(fov / 2) + z. Returns the
   // width of the frame in A at the center's depth.
@@ -390,7 +428,7 @@ function setupPage({ size, background }) {
     let zoom = 0;
     for (const q of proj) {
       const r = Math.max(Math.abs(q[0] - m[0]), Math.abs(q[1] - m[1])) + pad;
-      zoom = Math.max(zoom, r / tan + (q[2] - m[2]) + pad);
+      zoom = Math.max(zoom, r / tan + (q[2] - m[2]));
     }
     const center = [0, 1, 2].map((k) => m[0] * e1[k] + m[1] * e2[k] + m[2] * e3[k]);
     viewer.setRotation([e1[0], e2[0], e3[0], e1[1], e2[1], e3[1], e1[2], e2[2], e3[2]]);
@@ -484,18 +522,36 @@ function setupPage({ size, background }) {
   }
 
   window.renderModel = async function(text, qa, { colors, size, thumb, thumbStyle, outline,
-                                                   palette, plddtFromBfactor, assembly }) {
+                                                   palette, dssp, plddtFromBfactor, experimental,
+                                                   assembly }) {
     viewer.clear();
     let structure = pv.io.cif(text);
     if (Array.isArray(structure)) structure = structure.find((s) => s) || null;
     if (!structure || structure.atomCount() === 0) throw new Error('no atoms');
     const result = { atoms: structure.atomCount(), images: {}, notes: [] };
 
+    // models often come without helix/strand records, and then all coil;
+    // as the demo does, assign them with pv's DSSP
+    let hasSS = false;
+    structure.eachResidue((r) => {
+      if (r.ss() === 'H' || r.ss() === 'E') { hasSS = true; return false; }
+    });
+    if (dssp === 'always' || (dssp === 'auto' && !hasSS)) {
+      pv.mol.assignHelixSheet(structure);
+      result.notes.push('secondary structure from DSSP');
+    }
+
     const schemes = colors.filter((scheme) => {
       if (scheme !== 'plddt') return true;
       if (!qa && !plddtFromBfactor) {
-        result.notes.push('no pLDDT in the QA categories, skipped plddt');
-        return false;
+        if (experimental) {
+          result.notes.push('experimental structure, no pLDDT');
+          return false;
+        }
+        if (!bfactorsLookLikePlddt(structure)) {
+          result.notes.push('no pLDDT in the QA categories or the B-factors, skipped plddt');
+          return false;
+        }
       }
       if (assignPlddt(structure, qa) === 0) {
         result.notes.push('no pLDDT values, skipped plddt');
@@ -517,9 +573,17 @@ function setupPage({ size, background }) {
       viewer.licorice('ligands', ligands, { color: pv.color.byElement(), showRelated });
     }
     const pts = positions(structure, showRelated);
-    const width = frame(pts, principalAxes(pts), 2.5);
+    const width = frame(pts, principalAxes(pts), 2.0);
 
-    setOutline(outline);
+    // pv's outline is a fixed number of pixels, the coil (radius 0.3 A) gets
+    // thinner on screen the larger the model: zoomed far out, a loop would be
+    // mostly outline, and disordered loops would look as heavy as helices.
+    // So the outline is kept to a fifth of the coil's width on screen, the
+    // full width for small models, fading for large or extended ones.
+    const coilPx = 2 * 0.3 * div.querySelector('canvas').width / width;
+    result.outline = Math.min(outline, 0.2 * coilPx);
+    result.width = width;
+    setOutline(result.outline);
     for (const scheme of schemes) {
       polymer.colorBy(colorOp(scheme));
       const shot = await capture();
@@ -600,13 +664,18 @@ async function main() {
         if (data[0] === 0x1f && data[1] === 0x8b) data = gunzipSync(data);
         const text = data.toString('utf8');
         const qa = opts.colors.includes('plddt') ? qaPlddt(text) : null;
+        // an experimental structure's B-factors are never pLDDT
+        const experimental = /^_exptl\.method[ \t]/m.test(text) ||
+                             /^_exptl\.method[ \t]*$/m.test(text);
         const r = await page.evaluate(([text, qa, o]) => window.renderModel(text, qa, o),
                                       [text, qa, { colors: opts.colors, size: opts.size,
                                                    thumb: opts.thumb,
                                                    plddtFromBfactor: opts.plddtFromBfactor,
+                                                   experimental,
                                                    assembly: opts.assembly, thumbStyle: opts.thumbStyle,
                                                    outline: opts.outline,
-                                                   palette: opts.palette }]);
+                                                   palette: opts.palette,
+                                                   dssp: opts.dssp }]);
         for (const [scheme, { image, thumb }] of Object.entries(r.images)) {
           writeFileSync(join(opts.out, `${id}_${scheme}.png`), Buffer.from(image.split(',')[1], 'base64'));
           if (thumb) {
@@ -616,7 +685,8 @@ async function main() {
         }
         const notes = r.notes.length ? `  (${r.notes.join('; ')})` : '';
         const shown = r.assembly === 'asym' ? 'asym unit' : `assembly ${r.assembly}`;
-        console.log(`${id}  ${r.atoms} atoms  ${shown}  ${Date.now() - t} ms${notes}`);
+        console.log(`${id}  ${r.atoms} atoms  ${shown}  ${Math.round(r.width)} A wide, ` +
+                    `outline ${r.outline.toFixed(2)}  ${Date.now() - t} ms${notes}`);
       } catch (e) {
         failed += 1;
         console.error(`${id}  FAILED: ${e.message.split('\n')[0]}`);
