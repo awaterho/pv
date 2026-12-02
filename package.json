@@ -53,6 +53,7 @@
     "test:browser": "playwright test",
     "survey:sample": "node scripts/pdb-survey/sample.mjs",
     "survey": "vite-node scripts/pdb-survey/survey.mjs",
+    "pack:render-images": "npm run build && node tools/render-images/pack.mjs",
     "prepublishOnly": "npm run build"
   },
   "dependencies": {

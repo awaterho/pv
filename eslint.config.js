@@ -36,8 +36,8 @@ export default tseslint.config(
     languageOptions: { globals: { pv: 'readonly' } },
   },
   {
-    // the Node scripts (pages build, PDB survey)
-    files: ['scripts/**'],
+    // the Node scripts (pages build, PDB survey, render-images tool)
+    files: ['scripts/**', 'tools/**'],
     languageOptions: {
       globals: {
         process: 'readonly',

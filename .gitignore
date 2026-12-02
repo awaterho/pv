@@ -13,6 +13,7 @@ build
 *.egg-info
 dist
 dist-debug
+/dist-render-images
 pages-dist
 .ipynb_checkpoints
 .idea/
