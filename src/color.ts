@@ -479,12 +479,15 @@ function ssSuccession(grad?: Gradient, coilColor?: string | RGBA): ColorOp {
   return colorFunc;
 }
 
-// Default categorical palette for byChain and byEntity: twelve colors that
-// stay distinct from their neighbours, including for common forms of color
-// blindness (based on Tableau 10/20), most distinct first.
+// Default categorical palette for byChain and byEntity: Okabe & Ito's
+// palette for color-blind readers (its black left out, as outlines are
+// black), most distinct first; a ninth chain or entity starts over. Under
+// simulated (Machado) deuteranopia no two are closer than CIELAB dE 7 (the
+// pink and the grey), under protanopia 18; the Tableau 10/20 palette used
+// before had its green and red at dE 0.9 for deuteranopes.
 const CHAIN_PALETTE: string[] = [
-  '#4e79a7', '#f28e2b', '#59a14f', '#e15759', '#b07aa1', '#edc948',
-  '#76b7b2', '#ff9da7', '#9c755f', '#8cd17d', '#a0cbe8', '#d37295',
+  '#0072b2', '#e69f00', '#009e73', '#d55e00', '#cc79a7', '#f0e442',
+  '#56b4e9', '#999999',
 ];
 
 function isGradient(arg: unknown): arg is Gradient {

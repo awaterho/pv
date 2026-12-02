@@ -41,7 +41,7 @@ pv.color.rainbow(pv.color.gradient(['white', 'darkblue']));
 pv.color.byAtomProp('tempFactor', pv.color.gradient('heatmap'), [10, 80]);
 ```
 
-`byChain()` and `byEntity()` use a palette of 12 colors that stay apart for the common forms of color blindness, `pv.color.CHAIN_PALETTE`.
+`byChain()` and `byEntity()` use the 8 colors of Okabe & Ito's palette for color-blind readers (without its black), `pv.color.CHAIN_PALETTE`; a ninth chain or entity starts over. Pass your own list to either for more.
 
 ## Specifying a color
 
