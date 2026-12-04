@@ -2,6 +2,10 @@
 layout: home
 title: PV – WebGL protein structure viewer for the web
 titleTemplate: false
+head:
+  - - meta
+    - name: google-site-verification
+      content: FMD1Xm3-oKTFEwyTBvKTIyfEH-vQwZTIdkn1f07LbHU
 
 hero:
   name: PV
