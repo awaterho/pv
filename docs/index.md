@@ -1,5 +1,7 @@
 ---
 layout: home
+title: PV – WebGL protein structure viewer for the web
+titleTemplate: false
 
 hero:
   name: PV

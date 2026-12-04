@@ -34,7 +34,9 @@ function structuresPlugin() {
 // build placed under /pv/demo/ by build-pages.mjs, outside this app.
 export default defineConfig({
   title: 'PV',
-  description: 'Documentation of PV, a WebGL2 protein viewer',
+  description:
+    'PV is a fast, lightweight JavaScript/WebGL2 viewer for protein and nucleic-acid ' +
+    'structures (PDB, mmCIF). Embed interactive 3D molecular graphics in any web page.',
   base: '/pv/',
   vite: { plugins: [structuresPlugin()] },
   // the structure files the samples load, next to the pages in the built site
@@ -44,7 +46,28 @@ export default defineConfig({
   outDir: '../pages-dist',
   cleanUrls: false,
   lastUpdated: false,
-  head: [['link', { rel: 'icon', href: '/pv/pv-icon.png' }]],
+  head: [
+    ['link', { rel: 'icon', href: '/pv/pv-icon.png' }],
+    ['meta', { property: 'og:type', content: 'website' }],
+    ['meta', { property: 'og:site_name', content: 'PV – The Protein Viewer' }],
+    ['meta', { name: 'twitter:card', content: 'summary' }],
+  ],
+  // per-page title and description for link previews (search engines read
+  // <title> and <meta name="description">, which VitePress already sets)
+  transformHead({ title, description }) {
+    return [
+      ['meta', { property: 'og:title', content: title }],
+      ['meta', { property: 'og:description', content: description }],
+    ];
+  },
+  // the hostname includes the base: VitePress does not add it to the URLs
+  // and the demo, built outside VitePress, is added by hand
+  sitemap: {
+    hostname: 'https://awaterho.github.io/pv/',
+    transformItems: (items) => [...items, { url: 'demo/' }],
+  },
+  // a note for contributors, not a page of the site
+  srcExclude: ['README.md'],
   themeConfig: {
     logo: '/pv-icon.png',
     siteTitle: false,
