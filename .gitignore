@@ -1,11 +1,5 @@
 .DS_Store
-/js/bio-pv.min.js
-/js/bio-pv.dbg.js
-/js/bio-pv.rel.js
-js/bio-pv.rel.bro.js
-js/bio-pv.browserify.js
-/bio-pv.js
-/node_modules
+node_modules
 build
 *.csf
 *.tgz

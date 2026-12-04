@@ -36,6 +36,9 @@
 // Writes <id>_<scheme>.png and <id>_<scheme>_<thumb>.png, where <id> is the
 // file name without .cif/.cif.gz. The model is turned to its principal axes
 // (longest horizontal, shortest along the view) and fitted to the frame.
+// Ligands are shown as sticks, DNA/RNA bases as filled rings on the
+// backbone (pv.rings.drawBases) and glycans as 3D-SNFG symbols
+// (pv.snfg.draw), as the viewer shows them by default.
 //
 // pLDDT comes from the local pLDDT metric of the ModelCIF QA categories
 // (ma_qa_metric / ma_qa_metric_local). Without it, from the B-factor column
@@ -571,6 +574,14 @@ function setupPage({ size, background }) {
     const ligands = structure.select('ligand');
     if (ligands.atomCount() > 0) {
       viewer.licorice('ligands', ligands, { color: pv.color.byElement(), showRelated });
+    }
+    // nucleotide bases as filled, outlined rings on a stick from the
+    // backbone, the way the cartoon styles normally show DNA/RNA; a no-op
+    // mesh for structures without nucleic acid chains
+    pv.rings.drawBases(viewer, 'bases', structure, { sticks: true, showRelated });
+    // 3D-SNFG glycan symbols, on by default in the viewer
+    if (structure.select('carbohydrate').residueCount() > 0) {
+      pv.snfg.draw(viewer, 'glycans', structure, { showRelated });
     }
     const pts = positions(structure, showRelated);
     const width = frame(pts, principalAxes(pts), 2.0);

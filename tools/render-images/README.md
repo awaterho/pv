@@ -25,6 +25,8 @@ What it does with each model:
   Experimental structures get no pLDDT image.
 - Draws pv's outline, thinner for large models so that long disordered loops
   stay light.
+- Shows ligands as sticks, DNA/RNA bases as filled rings on the backbone and
+  glycans as 3D-SNFG symbols, as the viewer shows them by default.
 
 The log line of each model says which of these applied. `--thumb-style tube`
 draws bold tube thumbnails instead, for very small sizes (64 px and below).
