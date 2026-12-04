@@ -6,6 +6,9 @@ line, trace, sphere and point representations directly from PDB or mmCIF files, 
 color schemes, selections, and proper order-independent transparency, all at interactive
 framerates even for large macromolecules.
 
+`PV` is the 3D viewer used throughout [SWISS-MODEL](https://swissmodel.expasy.org), the
+protein structure homology-modelling server.
+
 You can try the [online demo](https://awaterho.github.io/pv/demo/), and read the
 [documentation](https://awaterho.github.io/pv/).
 

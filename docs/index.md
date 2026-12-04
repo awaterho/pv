@@ -35,3 +35,7 @@ features:
   - title: Easy to embed
     details: A few lines put a structure on a page. Picking, hover and selection highlighting, and your own meshes and labels are built in.
 ---
+
+## Used in SWISS-MODEL
+
+PV is the 3D structure viewer used throughout [SWISS-MODEL](https://swissmodel.expasy.org), the protein structure homology-modelling server, where it shows models, templates and structures to researchers every day.
