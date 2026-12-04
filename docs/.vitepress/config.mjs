@@ -50,7 +50,12 @@ export default defineConfig({
     ['link', { rel: 'icon', href: '/pv/pv-icon.png' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:site_name', content: 'PV – The Protein Viewer' }],
-    ['meta', { name: 'twitter:card', content: 'summary' }],
+    // the link-preview picture, made from a render-images still of 4HHB
+    ['meta', { property: 'og:image', content: 'https://awaterho.github.io/pv/og-image.png' }],
+    ['meta', { property: 'og:image:width', content: '1200' }],
+    ['meta', { property: 'og:image:height', content: '630' }],
+    ['meta', { property: 'og:image:alt', content: 'PV, The Protein Viewer: hemoglobin (PDB 4HHB) drawn as a cartoon' }],
+    ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
   ],
   // per-page title and description for link previews (search engines read
   // <title> and <meta name="description">, which VitePress already sets)
