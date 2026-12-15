@@ -124,4 +124,6 @@ Only the anchor atoms drive the rotation; the whole of `model` moves with it, li
 
 By default it uses DSSP (Kabsch & Sander), from the backbone hydrogen bonds: a port of OpenStructure's `AssignSecStruct`, so it should give the same result as OpenStructure. It runs over the whole structure, so sheets between chains are found, and needs N, CA, C and O; traces that mostly lack them (CA-only models) fall back to the CA method. `{ method: 'ca' }` selects the CA method only: Zhang & Skolnick's fast, approximate assignment from CA distances (TM-align).
 
+`structure` can also be a `MolView`, such as `structure.select('protein')`. Only the residues in the view are considered, so on a partial view H-bonds and sheet partners outside it are ignored. The assignment is written to the underlying residues, so the full structure and its other views show it too.
+
 3-10 and pi helices are shown as helices, isolated bridges as strands.

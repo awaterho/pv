@@ -26,6 +26,7 @@ interface SSResidue {
   name(): string;
   atom(name: string): { pos(): vec3 } | null;
   setSS(ss: string): void;
+  full(): unknown;
 }
 
 interface SSTrace {
@@ -135,15 +136,19 @@ function assignHelixSheet(structure: SSStructure, options?: AssignHelixSheetOpti
     }
   }
   const ss = dssp(input);
-  const assigned = new Map<SSResidue, string>();
+  // keyed by the underlying residue: on a view (e.g. select('protein')),
+  // chain.residues() gives ResidueViews but the backbone traces give the
+  // full residues, so keying by the objects themselves would match nothing
+  // and silently drop every trace to the CA method.
+  const assigned = new Map<unknown, string>();
   for (let i = 0; i < inputResidues.length; ++i) {
-    assigned.set(inputResidues[i]!, ss[i]!);
+    assigned.set(inputResidues[i]!.full(), ss[i]!);
   }
   for (const chain of chains) {
     chain.eachBackboneTrace((trace) => {
       let full = 0;
       for (let i = 0; i < trace.length(); ++i) {
-        if (assigned.has(trace.residueAt(i))) {
+        if (assigned.has(trace.residueAt(i).full())) {
           full++;
         }
       }
@@ -153,7 +158,7 @@ function assignHelixSheet(structure: SSStructure, options?: AssignHelixSheetOpti
       }
       for (let i = 0; i < trace.length(); ++i) {
         const residue = trace.residueAt(i);
-        residue.setSS(assigned.get(residue) ?? 'C');
+        residue.setSS(assigned.get(residue.full()) ?? 'C');
       }
     });
   }

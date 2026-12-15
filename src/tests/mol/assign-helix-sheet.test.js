@@ -49,6 +49,15 @@ it('assigns crambin secondary structure from backbone H-bonds (DSSP)', () => {
   expect(ssString(structure)).toBe('CEECCCHHHHHHHHHHHCCCCCHHHHHHHHCCEECCCCCCCHHHCC');
 });
 
+// SWISS-MODEL calls assignHelixSheet(structure.select('protein')): on a view
+// DSSP must still run, not silently fall back to the CA method.
+it('assigns DSSP secondary structure through a view', () => {
+  const structure = io.pdb(fs.readFileSync('tests/data/1crn.pdb', 'utf8'));
+  structure.eachResidue((r) => r.setSS('C'));
+  mol.assignHelixSheet(structure.select('protein'));
+  expect(ssString(structure)).toBe('CEECCCHHHHHHHHHHHCCCCCHHHHHHHHCCEECCCCCCCHHHCC');
+});
+
 // The secondary structure deposited with these entries is DSSP-derived (or,
 // for older entries, close to it), so the assignment must largely agree with
 // it, and much better than the CA-only method does.
